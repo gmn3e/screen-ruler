@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Screen ruler</title>
+<meta name="description" content="A life-size ruler for the side of your screen, in centimetres and inches. Calibrate it once, then drag two lines to measure.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1a36a0">
+<style>
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(fonts/barlow-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#2346c4,#14245f);--deep:light-dark(#1a36a0,#0d1945);--rule:light-dark(#ffd21f,#f2c41a);--ink:#17150a;--red:#b80f1a;--line:#ffffff40;--R:104px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:#fff;font:500 16px/1.4 Barlow,"DIN Alternate",Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid #ffffff80;border-radius:6px;background:none;cursor:pointer}
+button.go{background:var(--rule);color:var(--ink);border-color:var(--rule);font-weight:700}
+button[aria-pressed=true],button[aria-selected=true]{background:#fff;color:#14245f;border-color:#fff}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+p{margin:0}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#app{position:relative;height:100%;display:flex;overflow:hidden}
+#app.right{flex-direction:row-reverse}
+#rule{flex:none;width:var(--R);height:100%;background:var(--rule);touch-action:none;cursor:ns-resize;box-shadow:0 0 0 1px #0003,0 0 22px #0006;z-index:1}
+#rule svg{display:block;width:100%;height:100%}
+#rule text{font-family:Barlow,"DIN Alternate",Arial,sans-serif;font-weight:700}
+#side{flex:1;display:flex;flex-direction:column-reverse}
+#stage{flex:1;position:relative;touch-action:none;cursor:ns-resize}
+#band{position:absolute;inset-inline:0;background:#ffffff14;pointer-events:none}
+#read{position:absolute;inset-inline:40px 12px;pointer-events:none}
+.right #read{inset-inline:16px 40px}
+#read b{display:block;font-size:clamp(46px,14vw,104px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#read b small{font-size:.42em;font-weight:500;margin-left:.2em}
+#read span{font-size:17px}
+#panel{background:var(--deep);padding:14px 14px 16px 38px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:1}
+.right #panel{padding:14px 38px 16px 14px}
+#stat{flex:1 1 190px;font-size:15px;line-height:1.35}
+.seg{display:flex}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0;border-left:0}
+.g{position:absolute;left:0;right:0;height:0;pointer-events:none;z-index:2}
+.g::before{content:"";position:absolute;top:-1px;height:2px;left:0;right:0;background:linear-gradient(to right,#17150a var(--R),#fff var(--R))}
+.right .g::before{background:linear-gradient(to left,#17150a var(--R),#fff var(--R))}
+.g.low::before{right:auto;width:calc(var(--R) + 4px)}
+.right .g.low::before{left:auto;right:0}
+.g i{position:absolute;top:-17px;left:var(--R);width:28px;height:34px;background:#fff;border-radius:0 8px 8px 0;pointer-events:auto;touch-action:none;cursor:ns-resize;display:grid;place-items:center;color:#14245f}
+.right .g i{left:auto;right:var(--R);border-radius:8px 0 0 8px}
+</style>
+<main id="app">
+  <div id="rule"><svg aria-hidden="true"></svg></div>
+  <div id="side">
+    <div id="stage"><div id="band"></div><div id="read" aria-live="polite"><b></b><span></span></div></div>
+    <div id="panel">
+      <p id="stat"></p>
+      <button id="cal" class="go">Calibrate</button>
+      <div class="seg" role="group" aria-label="Units"><button id="cm">cm</button><button id="in">inch</button></div>
+      <button id="flip">Switch side</button>
+    </div>
+  </div>
+  <div class="g"><i role="slider" tabindex="0" aria-orientation="vertical" aria-label="First measuring line"><svg width="14" height="20" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7l5-5 5 5M2 13l5 5 5-5"/></svg></i></div>
+  <div class="g"><i role="slider" tabindex="0" aria-orientation="vertical" aria-label="Second measuring line"><svg width="14" height="20" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7l5-5 5 5M2 13l5 5 5-5"/></svg></i></div>
+</main>
+
+<style>
+dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:#fff}
+#box{height:100%;display:flex;flex-direction:column}
+#head{display:flex;gap:10px;justify-content:space-between;padding:12px 16px;background:var(--deep)}
+#head button{padding:0 13px}
+#size{flex:1;overflow:auto;padding:22px 16px;display:grid;gap:16px;align-content:start;width:100%;max-width:560px;margin:auto}
+h1{font-size:32px;line-height:1.05;font-weight:700;margin:0}
+label{font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#diag,#du{height:52px;border:0;border-radius:6px;background:#fff;color:#14245f;padding:0 14px;font-size:22px;font-weight:600}
+#diag{width:120px}#du option{color:#14245f}
+#card{flex:1;display:flex;flex-direction:column}
+#zone{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:ew-resize;min-height:120px}
+#plastic{position:absolute;left:8px;top:-40px;bottom:14px;background:var(--rule);color:var(--ink);border-radius:0 0 12px 12px;padding:60px 18px 18px;overflow:hidden}
+#plastic p{max-width:300px;font-size:17px}
+#plastic::after{content:"";position:absolute;right:6px;bottom:50%;height:44px;width:5px;border-radius:3px;background:#17150a80}
+#ctl{background:var(--deep);padding:14px 16px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#ctl input{flex:1 1 140px;height:44px;accent-color:#ffd21f}
+#ctl .go{flex:1 1 100%}
+.step{width:52px;padding:0;font-size:24px}
+</style>
+<dialog id="dlg" aria-label="Calibrate the ruler"><div id="box">
+  <div id="head"><div class="seg"><button id="tS">Screen size</button><button id="tC">Bank card</button></div><button id="x">Close</button></div>
+  <form id="size">
+    <h1>How big is your screen?</h1>
+    <p>Enter the diagonal from the spec sheet, corner to corner without the frame. On a computer, set the browser zoom to 100% first.</p>
+    <label for="diag">Screen diagonal</label>
+    <div class="row"><input id="diag" type="text" inputmode="decimal" autocomplete="off"><select id="du" aria-label="Diagonal unit"><option value="1">inches</option><option value="2.54">cm</option></select></div>
+    <div class="row" id="pre"></div>
+    <p id="calc" aria-live="polite"></p>
+    <button class="go">Use this size</button>
+    <p>Don't know it, or want to be exact? Use the bank card tab.</p>
+  </form>
+  <div id="card">
+    <div id="zone"><div id="plastic"><p id="tip"></p></div></div>
+    <div id="ctl"><button class="step" id="less" aria-label="Narrower">−</button><input id="wid" type="range" step="0.25" aria-label="Card width"><button class="step" id="more" aria-label="Wider">+</button><button class="go" id="ok">The edges line up</button></div>
+  </div>
+</div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),app=$('app'),G=[...document.querySelectorAll('.g')],svg=document.querySelector('#rule svg');
+const R=104,END=14,IN=25.4,KEY='screen-ruler',dpr=()=>window.devicePixelRatio||1;
+const scr=()=>[Math.min(screen.width,screen.height),Math.max(screen.width,screen.height)],hyp=()=>Math.hypot(...scr());
+let st={unit:'cm',right:false,g:[10,60],cals:[]};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
+// Best guess of CSS pixels per inch until the person calibrates
+const ua=navigator.userAgent,touch=navigator.maxTouchPoints>1;
+const guess=()=>{const [a,b]=scr();
+  if(/iPhone/.test(ua))return dpr()>=3?460/3:163;
+  if(/iPad/.test(ua)||(/Macintosh/.test(ua)&&touch))return 132;
+  if(/Android/.test(ua))return hyp()/(a<600?6.5:10.5);
+  return hyp()/(b<=1536||(b<=1800&&dpr()>1)?14.5:b<=1920?24:27)};
+// A calibration is kept in device pixels per mm, so browser zoom does not break it.
+// It belongs to one screen: same CSS size, or same size in device pixels.
+const mine=c=>{const [a,b]=scr(),d=dpr();return(c.a===a&&c.b===b)||(Math.abs(c.a*c.d/(a*d)-1)<.01&&Math.abs(c.b*c.d/(b*d)-1)<.01)};
+const cal=()=>st.cals.find(mine);
+const ppm=()=>{const c=cal();return c?c.v/dpr():guess()/IN};
+const setCal=(p,how)=>{const [a,b]=scr(),d=dpr();st.cals=[{a,b,d,v:p*d,how},...st.cals.filter(c=>!mine(c))].slice(0,6);save();$('dlg').close();draw()};
+
+const H=()=>app.clientHeight,maxMm=()=>Math.max(1,(H()-END-2)/ppm());
+const y=mm=>H()-END-mm*ppm(); // zero is at the bottom
+const frac=v=>{let n=Math.round(v*16),w=Math.floor(n/16),d=16;n%=16;if(!n)return w+'';while(n%2===0){n/=2;d/=2}return(w?w+' ':'')+n+'/'+d};
+
+function scale(unit,inner){ // ticks for one edge of the rule
+  const p=ppm(),h=H(),cm=unit==='cm',step=cm?1:IN/16,big=inner?1:.68,out=['','',''];let t='';
+  const X=d=>(inner!==st.right)?R-d:d,anc=(inner!==st.right)?'end':'start';
+  for(let i=0;h-END-i*step*p>=0;i++){
+    const yy=(h-END-i*step*p).toFixed(3);
+    const l=cm?(i%10?i%5?14:22:32):(i%16?i%8?i%4?i%2?9:13:18:24:32),k=l>=32?2:l>=22?1:0;
+    out[k]+=`M${X(0)} ${yy}H${X(l*big)}`;
+    if(l===32){const n=cm?i/10:i/16,s=inner?23:14;
+      t+=`<text x="${X(32*big+4)}" y="${+yy+s*.36}" font-size="${s}" text-anchor="${anc}" fill="${cm&&n&&n%10===0?'var(--red)':'var(--ink)'}">${n}</text>`}
+  }
+  return out.map((d,k)=>`<path d="${d}" stroke="var(--ink)" stroke-width="${[1,1.25,1.75][k]}"/>`).join('')+t;
+}
+function draw(){
+  app.classList.toggle('right',st.right);
+  svg.setAttribute('viewBox',`0 0 ${R} ${H()}`);
+  const o=st.unit==='cm'?'in':'cm';
+  svg.innerHTML=scale(st.unit,true)+scale(o,false);
+  $('cm').setAttribute('aria-pressed',st.unit==='cm');$('in').setAttribute('aria-pressed',st.unit==='in');
+  const c=cal();
+  $('stat').textContent=c?c.how+'.':'Estimated scale. Calibrate once to make it accurate on this screen.';
+  $('cal').textContent=c?'Recalibrate':'Calibrate';$('cal').classList.toggle('go',!c);
+  move();
+}
+function move(){
+  const m=maxMm(),v=st.g.map(a=>Math.min(m,Math.max(0,a))),S=$('stage').clientHeight,T=$('stage').offsetTop,ys=v.map(y),lo=Math.max(0,Math.min(...ys)-T),hi=Math.max(0,Math.max(...ys)-T);
+  G.forEach((e,i)=>{e.style.top=ys[i]+'px';e.classList.toggle('low',ys[i]<T);
+    const s=e.firstElementChild;s.setAttribute('aria-valuemin',0);s.setAttribute('aria-valuemax',m.toFixed(1));s.setAttribute('aria-valuenow',v[i].toFixed(1));s.setAttribute('aria-valuetext',v[i].toFixed(1)+' millimetres')});
+  const mm=Math.abs(v[0]-v[1]),cm=(mm/10).toFixed(2),inch=mm/IN,r=$('read');
+  r.firstElementChild.innerHTML=st.unit==='cm'?`${cm}<small>cm</small>`:`${inch.toFixed(2)}<small>in</small>`;
+  r.lastElementChild.textContent=st.unit==='cm'?`${inch.toFixed(2)} in between the lines`:`about ${frac(inch)} in, or ${cm} cm`;
+  $('band').style.top=lo+'px';$('band').style.height=hi-lo+'px';
+  const h=r.offsetHeight,top=hi-lo>h+20?(lo+hi-h)/2:lo-14-h>0?lo-14-h:hi+14;
+  r.style.top=Math.max(6,Math.min(S-h-6,top))+'px';
+}
+
+// Drag anywhere on the rule, the flags or the open area: the nearest line follows
+let on=-1,off=0;
+app.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#panel')||e.button)return;
+  const yy=e.clientY-app.getBoundingClientRect().top,d=st.g.map(a=>yy-y(Math.min(a,maxMm())));
+  const f=G.findIndex(g=>g.contains(e.target));
+  on=Math.abs(d[0]-d[1])<34||f<0?(Math.abs(d[0])<=Math.abs(d[1])?0:1):f;
+  off=Math.abs(d[on])<34?d[on]:0;app.setPointerCapture(e.pointerId);drag(e);
+});
+const drag=e=>{if(on<0)return;st.g[on]=Math.min(maxMm(),Math.max(0,(H()-END-(e.clientY-app.getBoundingClientRect().top-off))/ppm()));move()};
+app.addEventListener('pointermove',drag);
+for(const n of['pointerup','pointercancel'])app.addEventListener(n,()=>{if(on>=0){on=-1;save()}});
+G.forEach((g,i)=>g.firstElementChild.addEventListener('keydown',e=>{
+  const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10}[e.key];if(!k)return;e.preventDefault();
+  st.g[i]=Math.min(maxMm(),Math.max(0,st.g[i]+k*(e.shiftKey?.1:1)));move();save()}));
+$('cm').onclick=()=>{st.unit='cm';save();draw()};$('in').onclick=()=>{st.unit='in';save();draw()};
+$('flip').onclick=()=>{st.right=!st.right;save();draw()};
+
+// Calibration by diagonal
+const small=scr()[0]<600,sizes=small?[5.4,6.1,6.3,6.7,6.9]:touch?[8.3,10.9,11,13]:[13.3,14,15.6,16,24,27,32];
+const inches=()=>parseFloat($('diag').value.replace(',','.'))/+$('du').value;
+const calc=()=>{const d=inches(),[a,b]=scr();$('calc').textContent=d>=2&&d<=120?`Your screen reports ${a} × ${b} px, so 1 cm will be ${(hyp()/d/2.54).toFixed(1)} px long.`:'Enter a diagonal between 2 and 120 inches.'};
+$('pre').innerHTML=sizes.map(s=>`<button type="button" data-s="${s}">${s} in</button>`).join('');
+$('pre').onclick=e=>{const s=e.target.dataset.s;if(s){$('du').value='1';$('diag').value=s;calc()}};
+$('diag').oninput=calc;$('du').onchange=calc;
+$('size').onsubmit=e=>{e.preventDefault();const d=inches();if(!(d>=2&&d<=120)){calc();$('diag').focus();return}
+  setCal(hyp()/d/IN,`Set for a ${+d.toFixed(1)} in screen`)};
+
+// Calibration by card (ISO ID-1: 85.60 × 53.98 mm)
+let side=53.98,cw=0;
+const setW=v=>{const r=$('wid');cw=Math.min(+r.max,Math.max(+r.min,v));r.value=cw;$('plastic').style.width=cw+'px'};
+const tab=c=>{$('tS').setAttribute('aria-pressed',!c);$('tC').setAttribute('aria-pressed',c);$('size').hidden=c;$('card').hidden=!c;
+  if(c){const W=$('zone').clientWidth,p=ppm();side=W>85.6*p*1.15+40?85.6:53.98;
+    $('tip').textContent=side>60?'Hold a bank card flat here, long edge along the bottom. Put its left side on the left edge, then drag until the right edges meet.':'Lay a bank card upright here, short edge along the bottom, the rest hanging off the top. Put its left side on the left edge, then drag until the right edges meet.';
+    $('wid').min=100;$('wid').max=Math.max(140,W-12);setW(side*p)}};
+$('tS').onclick=()=>tab(false);$('tC').onclick=()=>tab(true);
+$('cal').onclick=()=>{$('du').value='1';$('diag').value=(hyp()/(ppm()*IN)).toFixed(1);calc();$('dlg').showModal();tab(false)};
+$('x').onclick=()=>$('dlg').close();
+$('wid').oninput=e=>setW(+e.target.value);
+$('less').onclick=()=>setW(cw-.25);$('more').onclick=()=>setW(cw+.25);
+let zx=null;const z=$('zone');
+z.addEventListener('pointerdown',e=>{zx=e.clientX-cw;z.setPointerCapture(e.pointerId)});
+z.addEventListener('pointermove',e=>{if(zx!==null)setW(e.clientX-zx)});
+for(const n of['pointerup','pointercancel'])z.addEventListener(n,()=>zx=null);
+$('ok').onclick=()=>setCal(cw/side,'Matched to a bank card');
+
+draw();
+const ro=new ResizeObserver(draw);ro.observe(app);ro.observe($('stage'));
+addEventListener('resize',draw);document.fonts?.ready.then(draw);
+}
+</script>
+</body></html>
